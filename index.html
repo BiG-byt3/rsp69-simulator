@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>RSP69 Simulator V3.2 — Real World Environment</title>
+<title>RSP69 Simulator V3.4 — Real World Environment</title>
 <style>:root{color-scheme:dark;--accent:#ff804d;--panel:#17242e;--gap:clamp(14px,1.55vw,26px);--top:max(var(--gap),env(safe-area-inset-top));--bottom:max(var(--gap),env(safe-area-inset-bottom));--left:max(var(--gap),env(safe-area-inset-left));--right:max(var(--gap),env(safe-area-inset-right));font:500 16px/1.55 "Sarabun","Thonburi","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;color:#fff;background:var(--panel)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -529,9 +529,9 @@ body:has(#light[open]) #ui>*:not(#location,#compass){visibility:hidden}
     <dt>V</dt><dd>เลือกจุดชมวิวรอบโครงการ</dd>
   </dl>
   <p>มุมมองพระเจ้าบินผ่านโครงสร้างได้ เล็งจุดกลางจอไปที่พื้นแล้วกดลงเดิน หรือเลือกชั้นและจุดเดินจากแผนที่</p>
-  <p>โหมดเดินขึ้นลงบันไดได้ตามแนวขั้น ระบบจะหยุดที่ขอบพื้นและสิ่งกีดขวาง</p>
+  <p>เดินหรือกระโดดพ้นขอบพื้นได้ เมื่อผ่านช่องเปิดจะตกลงไปยืนบนพื้นแรกที่อยู่ด้านล่าง ระหว่างตกยังบังคับทิศทางได้</p>
   <p>กดนำเสนอเพื่อแยกชั้นและหมวดงาน ลากเพื่อหมุน คลิกชิ้นงานเพื่อดูรายละเอียด กด H เพื่อซ่อนแผง และใช้ลูกศรซ้ายขวาเลื่อนขั้นก่อสร้าง</p>
-  <p class="note">RSP69 Simulator V3.2 อ้างอิง <a href="https://maps.app.goo.gl/K1aKd1dDQhpgdzDF7" target="_blank" rel="noreferrer">หมุดโครงการ</a> ที่ 18.764337° N, 98.935789° E เทียบแนวถนนจากผัง SN-03 กับแผนที่ แกน +Y ของแบบอยู่ที่ประมาณ 62.6° จากเหนือจริง ใช้เพื่อแสดงภาพเท่านั้น</p>
+  <p class="note">RSP69 Simulator V3.4 อ้างอิง <a href="https://maps.app.goo.gl/K1aKd1dDQhpgdzDF7" target="_blank" rel="noreferrer">หมุดโครงการ</a> ที่ 18.764337° N, 98.935789° E เทียบแนวถนนจากผัง SN-03 กับแผนที่ แกน +Y ของแบบอยู่ที่ประมาณ 62.6° จากเหนือจริง ใช้เพื่อแสดงภาพเท่านั้น</p>
   <p class="note">เส้นถนน ขอบน้ำและรูปอาคารอ้างอิง <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> ข้อมูลแผนที่ดัดแปลงเผยแพร่ตาม ODbL 1.0 <a id="dataDownload" download="RSP69-OSM.json">รับข้อมูลแผนที่</a> ความสูงที่ไม่มีในแผนที่ รูปลักษณ์อาคาร ต้นไม้ แสงไฟ และเสียงเป็นการจำลอง</p>
   <p class="note">ปรับระดับพื้นที่รอบอาคารให้ราบ เชื่อมกับข้อมูลภูมิประเทศจาก <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Mapzen Terrain Tiles on AWS</a> ภูมิประเทศระยะไกลใช้ SRTM and GMTED2010 data courtesy of the U.S. Geological Survey.</p>
   <p class="note">ท้องฟ้าและพื้นผิวจาก <a href="https://polyhaven.com/license" target="_blank" rel="noreferrer">Poly Haven (CC0)</a> ใช้ Kloofendal 48d Partly Cloudy Pure Sky, Hilly Terrain 01 Pure Sky, Concrete Layers, Leafy Grass และ Asphalt Floor</p>
@@ -699,11 +699,17 @@ function createSiteIndex(campus,apron){
     if(Math.hypot(x-39,y-7)<6||Math.hypot(x-78,y+132)<7)return false;
     return clear(x,y,r*.72,true);
   }
-  function ground(x,y){
-    return Math.hypot(x-SITE.x,y-SITE.y)<455&&!inside(x,y,apron)&&clear(x,y,.32,false);
+  // The excavation has a visible bottom below B1. The lawn at zero stops
+  // at the perimeter. Do not insert a floor at street level inside shafts.
+  const subgrade=-3.84;
+  function terrainHeight(x,y){
+    if(inside(x,y,apron))return subgrade;
+    return Math.hypot(x-SITE.x,y-SITE.y)<455&&clear(x,y,.32,false)?0:null;
   }
+  function ground(x,y){return terrainHeight(x,y)===0}
   const lake=campus.water.find(w=>w.id===90398510).p;
-  return {ground,canPlant,post,shore:(x,y)=>Math.max(0,1-distance(x,y,lake,true)/60)};
+  return {ground,canPlant,post,subgrade,terrainHeight,
+    shore:(x,y)=>Math.max(0,1-distance(x,y,lake,true)/60)};
 }
 
 // Meeus solar coordinates, using the NOAA solar calculator's conventions.
@@ -2748,7 +2754,7 @@ function createCampus(T,{campus,index,apron,opening,root,U,low,grass,world,rende
   ring.holes.push(new T.Path(polygon(apron)));
   const field=new T.Mesh(new T.ShapeGeometry(ring,90),grass);
   field.receiveShadow=true;root.add(field);
-  // Close the excavation below B1 without adding a phantom floor to walking.
+  // The walking and rendering surfaces share the same excavation profile.
   const subgrade=new T.Mesh(new T.ShapeGeometry(new T.Shape(polygon(apron))),
     new T.ShaderMaterial({uniforms:U,vertexShader:`
       varying vec2 point;
@@ -2756,7 +2762,7 @@ function createCampus(T,{campus,index,apron,opening,root,U,low,grass,world,rende
       fragmentShader:`varying vec2 point; uniform sampler2D uConcrete;uniform float uDay;
         void main(){float grain=texture2D(uConcrete,point*.18).r;
           gl_FragColor=vec4(vec3(.38,.326,.273)*grain*mix(.2,1.,uDay),1.);}`}));
-  subgrade.position.z=-3.84;root.add(subgrade);
+  subgrade.position.z=index.subgrade;root.add(subgrade);
   const nature=createNature(T,{root,U,low,random,canPlant:index.canPlant});
   for(const t of nature.trees)index.post(t.x,t.y,t.w*.019);
   createNeighbours(T,{root,U,random,buildings:campus.buildings});
@@ -3000,12 +3006,6 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
   const grid = new Map();
   const cell = v => Math.floor(v / 2.5);
   const key = (x, y) => x * 1024 + y;
-  const floors = new Set([
-    'SLAB', 'SLAB-RC', 'SLAB-RC-APPROX', 'SLAB-PT', 'SLAB-PT-028',
-    'SLAB-PT-BAND', 'SLAB-PT-POUR', 'PRECAST', 'TOPPING', 'SCREED',
-    'STAIR', 'STAIR-STEEL-PLATE', 'RAMP', 'BEAM', 'BEAM-ASSUMED',
-    'CORE-BEAM', 'CURVE-BEAM', 'GROUND-BEAM', 'EQUIP-PAD', 'CURB', 'SITE-WALK'
-  ]);
 
   // Index static world-space triangles once. The expanded cell bounds mean
   // that collision checks only visit one bucket, even right at a cell edge.
@@ -3013,8 +3013,8 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
     if (/^(REBAR-|ANCHOR-|DEPRESS-LINE|SLAB-KEY|PILE|LEAN|SAND|EXCAVATION)/.test(layer)) continue;
     const p = mesh.geometry.getAttribute('position').array;
     const ids = mesh.userData.tri;
-    const walkable = floors.has(layer), ramp = layer === 'RAMP';
-    const stair = layer === 'STAIR' || layer === 'STAIR-STEEL-PLATE';
+    const ramp = layer === 'RAMP';
+    const stair = layer === 'STAIR' || layer === 'STAIR-STEEL' || layer === 'STAIR-STEEL-PLATE';
     for (let i = 0; i < p.length; i += 9) {
       const ax = p[i], ay = p[i+1], az = p[i+2];
       const bx = p[i+3], by = p[i+4], bz = p[i+5];
@@ -3027,10 +3027,23 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
       const area = (bx-ax)*(cy-ay) - (by-ay)*(cx-ax);
       const lo = prism ? (e[0] === 1 ? e[3] : e[6]) : Math.min(az, bz, cz);
       const hi = Math.max(az, bz, cz);
-      // Stair runs have both windings. Accept horizontal treads regardless
-      // of winding; the ramp has separate upper and lower sloped faces.
-      const support = walkable && (ramp ? area > 1e-7 : Math.abs(area) > 1e-7 && az === bz && az === cz);
-      const face = {p, i, area, lo, hi, prism, stair};
+      // Roof sheets and treads have mixed winding. Judge support by slope
+      // (up to 45 degrees), excluding stair soffits and the ramp underside.
+      const flat = az===bz && az===cz;
+      const nx = (by-ay)*(cz-az)-(bz-az)*(cy-ay);
+      const ny = (bz-az)*(cx-ax)-(bx-ax)*(cz-az);
+      const support = Math.abs(area)>1e-7 && (ramp ? area>0 :
+        flat || (!stair && nx*nx+ny*ny<=area*area));
+      // Some gutters are made of vertical sheets with no top triangles.
+      // Only the actual level upper edge can support a foot.
+      let lip = -1;
+      if (!support && !flat && Math.abs(area)<1e-7 && !stair && !ramp) {
+        if (az===hi && bz===hi) lip=i;
+        else if (bz===hi && cz===hi) lip=i+3;
+        else if (cz===hi && az===hi) lip=i+6;
+      }
+      const face = {p, i, area, lo, hi, prism, stair, flat, lip, rim:stair || ramp ? SEAM : RADIUS,
+        downhillX:nx*Math.sign(area), downhillY:ny*Math.sign(area)};
       const x0 = cell(Math.min(ax,bx,cx)-RADIUS), x1 = cell(Math.max(ax,bx,cx)+RADIUS);
       const y0 = cell(Math.min(ay,by,cy)-RADIUS), y1 = cell(Math.max(ay,by,cy)+RADIUS);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
@@ -3038,7 +3051,7 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
         let b = grid.get(id);
         if (!b) grid.set(id, b = {ground: [], solid: []});
         b.solid.push(face);
-        if (support) b.ground.push(face);
+        if (support || lip>=0) b.ground.push(face);
       }
     }
   }
@@ -3052,6 +3065,28 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
     return p[i+2] + b*(p[i+5]-p[i+2]) + c*(p[i+8]-p[i+2]);
   }
 
+  // Use local height at the nearest edge, never the far end of a pitched roof.
+  function surfaceAt(f,x,y,rim) {
+    const {p,i,lip}=f;
+    const z=lip<0 ? heightAt(f,x,y) : null;
+    if (z!==null || !rim) return z;
+    let best=f.rim*f.rim, h=null;
+    for (let a=i; a<i+9; a+=3) {
+      if (lip>=0 && a!==lip) continue;
+      const b=a===i+6 ? i : a+3;
+      const ux=p[b]-p[a], uy=p[b+1]-p[a+1];
+      const vx=x-p[a], vy=y-p[a+1];
+      const t=Math.max(0,Math.min(1,(vx*ux+vy*uy)/(ux*ux+uy*uy || 1)));
+      const d2=(vx-t*ux)**2+(vy-t*uy)**2;
+      if (d2<best) {
+        if (f.flat || lip>=0) return f.hi;
+        best=d2;
+        h=p[a+2]+t*(p[b+2]-p[a+2]);
+      }
+    }
+    return h;
+  }
+
   // Clip nonvertical geometry to the player's body height before testing
   // distance, so that e.g. a sloping stair soffit blocks only its low end.
   let normalX, normalY;
@@ -3060,7 +3095,7 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
       const b = a === i+6 ? i : a+3;
       const ux = p[b]-p[a], uy = p[b+1]-p[a+1], uz = p[b+2]-p[a+2];
       let start = 0, end = 1;
-      if (!prism && low !== undefined) {
+      if (!prism) {
         const z = p[a+2];
         if (!uz) {
           if (z < low || z > high) continue;
@@ -3081,123 +3116,185 @@ function createWalkPhysics(MODEL, CFG, surfaces, siteIndex) {
     return false;
   }
 
-  function blocked(b, x, y, bottom, top) {
+  function blocked(b, x, y, bottom, top, descending=false) {
     if (!b) return false;
     for (const f of b.solid) {
       if (f.hi <= bottom || f.lo >= top) continue;
       const z = heightAt(f, x, y);
-      if (z !== null && (f.prism || (z >= bottom && z <= top))) return true;
-      if (nearEdge(f,x,y,RADIUS,bottom,top)) return true;
+      const centre=z!==null && (f.prism || (z>=bottom && z<=top));
+      if (!centre && !nearEdge(f,x,y,RADIUS,bottom,top)) continue;
+      // Slide downhill across triangle seams. Using the nearest edge normal
+      // on a dome can send the feet back and forth between adjacent faces.
+      // Stair stringers have exposed edges, not a continuous sliding surface.
+      if (centre || (descending && !f.stair && (f.downhillX || f.downhillY))) {
+        normalX=f.downhillX;
+        normalY=f.downhillY;
+      }
+      return true;
     }
     return false;
+  }
+
+  function highestSurface(b,x,y,low,high,floor,rim) {
+    if (!b) return floor;
+    for (const f of b.ground) {
+      if (f.hi<low || f.lo>high || (floor!==null && f.hi<=floor)) continue;
+      const z=surfaceAt(f,x,y,rim);
+      if (z!==null && z>=low && z<=high && (floor===null || z>floor)) floor=z;
+    }
+    return floor;
   }
 
   function stand(x, y, nearZ, tolerance = 0.5, walking = false) {
     normalX = normalY = 0;
     const b = grid.get(key(cell(x), cell(y)));
-    if (siteIndex && Math.abs(nearZ)<=tolerance && siteIndex.ground(x,y)) return 0;
-    if (!b) return null;
+    const terrain=siteIndex?.terrainHeight(x,y);
+    const ground=terrain!=null && Math.abs(nearZ-terrain)<=tolerance ? terrain : null;
+    if (!b) return ground;
     const onStair = b.ground.some(f => f.stair && Math.abs(f.hi-nearZ) <= LANDING_STEP &&
       heightAt(f,x,y) !== null);
     if (walking && onStair) tolerance = LANDING_STEP;
     const low = nearZ - tolerance, high = nearZ + tolerance;
-    let floor = null;
-    for (const f of b.ground) {
-      if (f.hi < low || f.lo > high || (floor !== null && f.hi <= floor)) continue;
-      const z = heightAt(f, x, y);
-      if (z !== null && z >= low && z <= high && (floor === null || z > floor)) floor = z;
-    }
-    // Bridge small drawing seams only when the centre has no direct support.
-    if (floor === null) {
-      for (const f of b.ground) {
-        if (f.hi < low || f.hi > high || (floor !== null && f.hi <= floor)) continue;
-        if (nearEdge(f,x,y,SEAM)) floor = f.hi;
-      }
+    let floor = highestSurface(b,x,y,low,high,ground,false);
+    // Keep the foot supported until its trailing edge clears a level lip.
+    // Prefer the centre on stairs unless that would skip a whole tread.
+    if (floor === null || floor===ground || (walking && onStair && floor<nearZ-STEP)) {
+      floor=highestSurface(b,x,y,low,high,floor,true);
       if (floor === null) return null;
-      normalX = normalY = 0;
     }
     if (blocked(b,x,y,floor+(onStair ? LANDING_STEP : STEP),floor+HEIGHT)) return null;
     return floor;
   }
 
-  // stand() already checks the volume up to standing head height. During a
-  // jump also check the whole column above it, including thin overhead steel.
-  function overhead(x, y, ground, feet) {
-    const bucket = grid.get(key(cell(x),cell(y)));
-    return feet > ground && blocked(bucket,x,y,ground+HEIGHT,feet+HEIGHT);
+  const GRAVITY = 9.81, EPS = .0001;
+  const lowerBound = Math.min(...Object.values(CFG.floor_z))-.5;
+
+  // Take the highest supporting face below the *current* feet. Recompute it
+  // after every horizontal step: a jump may clear a void or miss a landing.
+  function supportBelow(b,x,y,z) {
+    const terrain=siteIndex?.terrainHeight(x,y);
+    const floor = terrain!=null && terrain<=z+EPS ? terrain : null;
+    return highestSurface(b,x,y,-Infinity,z+EPS,floor,true);
   }
 
-  function move(pos, dx, dy, airborneZ) {
-    let {x,y,z} = pos;
-    // Bound each substep to prevent tunnelling through walls or over treads.
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy) / 0.075));
-    dx /= steps; dy /= steps;
+  function beginJump(pos) {
+    const {x,y,z}=pos;
+    const ground=stand(x,y,z,.005);
+    const b=grid.get(key(cell(x),cell(y)));
+    if (ground===null || blocked(b,x,y,ground+HEIGHT,ground+HEIGHT+.02)) return null;
+    const start={x,y,z:ground};
+    return {pos:start,safe:start,vz:3.45,landed:false};
+  }
+
+  function horizontal(state,dx,dy) {
+    const {x,y,z}=state.pos;
     function tryMove(u,v) {
-      const reach = airborneZ === undefined ? STEP : Math.max(STEP,airborneZ-z);
-      const h = stand(x+u, y+v, z, reach, true);
-      if (h === null) return false;
-      // Keep a valid landing floor below the walker, including at open
-      // slab edges. A raised landing is reachable only after clearing its lip.
-      if (airborneZ !== undefined &&
-          (h > airborneZ || h < z-LANDING_STEP || overhead(x+u,y+v,h,airborneZ))) return false;
-      x += u; y += v; z = h;
+      const nx=x+u,ny=y+v;
+      if (state.landed) {
+        const h=stand(nx,ny,z,STEP,true);
+        if (h!==null) {
+          state.pos={x:nx,y:ny,z:h};
+          return true;
+        }
+      }
+      // A missed step can mean a wall, a real drop, or the edge of the
+      // simulated world. Only the second allows free horizontal movement.
+      const b=grid.get(key(cell(nx),cell(ny)));
+      const floor=supportBelow(b,nx,ny,z);
+      normalX=normalY=0;
+      if (floor===null) return false;
+      if (blocked(b,nx,ny,z+EPS,z+HEIGHT)) return false;
+      if (state.landed) {
+        if (floor>=z-STEP) return false;
+        state.safe=state.pos;
+        state.landed=false;
+        state.vz=0;
+      }
+      state.pos={x:nx,y:ny,z};
       return true;
     }
-    for (let i = 0; i < steps; i++) {
-      if (tryMove(dx,dy)) continue;
-      const d2 = normalX*normalX + normalY*normalY;
-      if (d2 > 1e-8) {
-        const scale = (dx*normalX + dy*normalY) / d2;
-        if (tryMove(dx - scale*normalX, dy - scale*normalY)) continue;
-      }
-      if (dx && tryMove(dx,0)) continue;
-      if (dy && tryMove(0,dy)) continue;
-      break;
+    if (tryMove(dx,dy)) return;
+    const d2=normalX*normalX+normalY*normalY;
+    if (d2>1e-8) {
+      const scale=(dx*normalX+dy*normalY)/d2;
+      if (tryMove(dx-scale*normalX,dy-scale*normalY)) return;
     }
-    return {x,y,z};
+    if (dx && tryMove(dx,0)) return;
+    if (dy) tryMove(0,dy);
   }
 
-  const GRAVITY = 9.81;
-  function beginJump(pos) {
-    const {x,y,z} = pos;
-    const ground = stand(x,y,z,.005);
-    if (ground === null || overhead(x,y,ground,ground+.02)) return null;
-    return {pos:{x,y,z:ground}, ground, vz:3.45, landed:false};
-  }
-
-  function advanceJump(state, dx, dy, dt) {
-    if (!state.landed && dt > 0) {
-      // Keep feet above stair treads and account for short frames on slower
-      // devices using the same ballistic arc for every frame length.
-      const count = Math.max(1, Math.ceil(dt*90), Math.ceil(Math.hypot(dx,dy)/.055));
-      const t = dt/count;
-      for (let i=0; i<count; i++) {
-        const {x,y,z} = state.pos;
-        let feet = z + (state.vz - .5*GRAVITY*t)*t;
-        state.vz -= GRAVITY*t;
-        if (feet > z && overhead(x,y,state.ground,feet)) {
-          // Resolve the impact to within a millimetre, then start descending.
-          let lo=z, hi=feet;
-          while (hi-lo > .001) {
-            const mid = (lo+hi)/2;
-            if (overhead(x,y,state.ground,mid)) hi=mid;
+  // Shared fixed-size substeps for walking, jumping and walking off a ledge.
+  // A descending sweep tests the entire interval, including thin landings.
+  function advanceMotion(state,dx,dy,dt) {
+    if (!(dt>0)) return state;
+    const count=Math.max(1,Math.ceil(dt*90),Math.ceil(Math.hypot(dx,dy)/.055));
+    const t=dt/count;
+    for (let i=0;i<count;i++) {
+      let u=dx/count,v=dy/count;
+      // While sliding, forward input may steer along a steep surface but
+      // cannot push the feet back uphill into the same contact every frame.
+      const slide=state.slide;
+      if (slide && state.pos.z>slide.until && !state.landed) {
+        const inward=Math.min(0,u*slide.x+v*slide.y);
+        u-=inward*slide.x;
+        v-=inward*slide.y;
+      } else if (slide) state.slide=null;
+      if (u || v) horizontal(state,u,v);
+      if (state.landed) continue;
+      const {x,y,z}=state.pos, b=grid.get(key(cell(x),cell(y)));
+      let feet=z+(state.vz-.5*GRAVITY*t)*t;
+      state.vz-=GRAVITY*t;
+      if (feet>z) {
+        if (blocked(b,x,y,z+HEIGHT,feet+HEIGHT)) {
+          let lo=z,hi=feet;
+          while (hi-lo>.0005) {
+            const mid=(lo+hi)/2;
+            if (blocked(b,x,y,z+HEIGHT,mid+HEIGHT)) hi=mid;
             else lo=mid;
           }
-          feet=lo; state.vz=0;
+          feet=lo;state.vz=0;
         }
-        if (feet <= state.ground) {
-          state.pos = move({x,y,z:state.ground},dx*(count-i)/count,dy*(count-i)/count);
-          state.ground=state.pos.z; state.vz=0; state.landed=true;
+      } else {
+        const floor=supportBelow(b,x,y,z);
+        const bottom=floor===null ? feet : Math.max(feet,floor+STEP);
+        if (bottom<z && blocked(b,x,y,bottom,z,true)) {
+          // Resolve a glancing collision at the first contact. Slide along
+          // the surface without moving through another object or respawning.
+          let lo=bottom,hi=z;
+          while (hi-lo>.0005) {
+            const mid=(lo+hi)/2;
+            if (blocked(b,x,y,mid,z,true)) lo=mid;
+            else hi=mid;
+          }
+          state.pos={x,y,z:hi};
+          const n=Math.hypot(normalX,normalY);
+          state.vz=Math.max(state.vz,-2);
+          if (n>1e-8) {
+            const slide=state.slide={x:normalX/n,y:normalY/n,until:hi-RADIUS};
+            const travel=-state.vz*t;
+            horizontal(state,slide.x*travel,slide.y*travel);
+          }
+          continue;
+        } else if (floor!==null && feet<=floor+EPS) {
+          feet=floor;state.vz=0;state.landed=true;
+        } else if (feet<lowerBound) {
+          state.pos=state.safe;state.vz=0;state.landed=true;state.recovered=true;
           break;
         }
-        const p = dx || dy ? move({x,y,z:state.ground},dx/count,dy/count,feet) : state.pos;
-        if (dx || dy) state.ground=p.z;
-        state.pos={x:p.x,y:p.y,z:feet};
       }
+      state.pos={x,y,z:feet};
     }
-    return {pos:state.pos, landed:state.landed};
+    return state;
   }
-  return {stand, move, beginJump, advanceJump};
+
+  function move(pos,dx,dy,dt=Math.hypot(dx,dy)/1.88) {
+    return advanceMotion({pos,landed:true,vz:0},dx,dy,dt).pos;
+  }
+  function advanceJump(state,dx,dy,dt) {
+    if (!state.landed) advanceMotion(state,dx,dy,dt);
+    return state;
+  }
+  return {stand,move,beginJump,advanceJump,advanceMotion};
 }
 
 // Keep the original drawing axes fixed. True north is rotated from drawing +Y.
@@ -3960,10 +4057,12 @@ async function createScene(canvas, surfaces, lightBytes, campus, index, apron, o
     if(ray.ray.direction.z>=-.001)return null;
     ray.ray.origin.copy(camera.position);
     const hit=firstHit();
-    const t=-camera.position.z/ray.ray.direction.z;
-    if(t>0&&t<(hit?.distance??Infinity)){
-      const p=ray.ray.at(t,new T.Vector3());
-      if(index.ground(p.x,p.y))return p;
+    for(const level of [0,index.subgrade]){
+      const t=(level-camera.position.z)/ray.ray.direction.z;
+      if(t>0&&t<(hit?.distance??Infinity)){
+        const p=ray.ray.at(t,new T.Vector3());
+        if(index.terrainHeight(p.x,p.y)===level)return p;
+      }
     }
     if(!hit||Math.abs(hit.face.normal.z)<.65)return null;
     return hit.point;
@@ -4162,11 +4261,13 @@ const PLACES = [
   {fi:2,name:'ลานหน้าอาคาร (จำลอง)',x:39,y:7,z:0,yaw:205,pitch:12},
   {fi:2,name:'บันไดเหล็ก ST-6',x:55.689,y:-40.576,z:.5,yaw:115,pitch:18},
   {fi:2,name:'บันได ST-1',x:2,y:-19,z:.5,yaw:180,pitch:14},
+  {fi:2,name:'ขอบพื้นเหนือลานจอดรถ',x:45,y:-85,z:.5,yaw:180,pitch:-37},
   {fi:3,name:'ทางเดินเชื่อม',x:52,y:-56,z:5,yaw:0,pitch:1},
   {fi:3,name:'ทางเดินหน้าโดม',x:36,y:-37,z:5,yaw:295,pitch:6},
   {fi:4,name:'โถงพื้นอัดแรง',x:39,y:-76,z:9.5,yaw:88,pitch:0},
   {fi:4,name:'ปีกอาคารแนวเฉียง',x:76,y:-42,z:9.5,yaw:115,pitch:0},
   {fi:5,name:'โถงใต้โครงถัก',x:39,y:-76,z:14,yaw:88,pitch:9},
+  {fi:5,name:'ช่องเปิดเหนือชั้น 1',x:21,y:-66,z:14,yaw:180,pitch:-51},
   {fi:6,name:'ทางเดินปีกอาคาร',x:33,y:-43,z:18.5,yaw:50,pitch:0},
   {fi:6,name:'ระเบียงเหนือห้องประชุม',x:19,y:-67,z:18.5,yaw:99,pitch:-5},
   {fi:7,name:'ใต้ชายหลังคา',x:74,y:-88,z:21.2,yaw:270,pitch:0},
@@ -4863,10 +4964,10 @@ async function start(){
   let pos,fi,preview,yaw,pitch,eyeZ,phase=0,sway=0,walkX=0,walkY=0,velX=0,velY=0;
   let drag=null, finger=null, last=0, pending=0, msgTimer, waveTimer, dirty=true;
   // The walker's feet remain on the last valid floor while the camera flies.
-  let jump=null,flight=null, savedLook=null, topDown=false, framed=false,velZ=0;
+  let air=null,flight=null, savedLook=null, topDown=false, framed=false,velZ=0;
   const liftPointers=new Map();
   const modal=()=>document.querySelector('dialog[open]');
-  const active=()=>jump||held.size||finger!==null||liftPointers.size||Math.abs(velX)+Math.abs(velY)+Math.abs(velZ)>.004||Math.abs(pos.z-eyeZ)>.001||Math.abs(sway)>.0002;
+  const active=()=>air||held.size||finger!==null||liftPointers.size||Math.abs(velX)+Math.abs(velY)+Math.abs(velZ)>.004||Math.abs(pos.z-eyeZ)>.001||Math.abs(sway)>.0002;
   function announce(msg){
     clearTimeout(msgTimer);el('toast').textContent=msg;el('toast').hidden=false;
     msgTimer=setTimeout(()=>el('toast').hidden=true,2300);
@@ -4881,14 +4982,23 @@ async function start(){
     held.clear();releaseStick();refreshKeys();liftPointers.clear();drag=null;velX=velY=velZ=last=0;
     if(document.pointerLockElement===view)document.exitPointerLock();
   }
-  function clearJump(){
-    if(jump)pos={x:pos.x,y:pos.y,z:jump.ground};
-    jump=null;eyeZ=pos.z;sway=0;el('jump').removeAttribute('data-air');
+  function nearestLevel(z){
+    let nearest=1;
+    for(let i=2;i<levels.length;i++)if(Math.abs(levels[i]-z)<Math.abs(levels[nearest]-z))nearest=i;
+    return nearest;
+  }
+  function clearAir(){
+    air=null;eyeZ=pos.z;sway=0;el('jump').removeAttribute('data-air');
+  }
+  function cancelAir(){
+    // Flight and presentation must have a valid walking position to return to.
+    if(air){pos=air.safe;fi=nearestLevel(pos.z)}
+    clearAir();
   }
   function takeOff(){
-    if(flight||jump||modal())return;
-    jump=physics.beginJump(pos);
-    if(!jump){announce('พื้นที่เหนือศีรษะไม่พอสำหรับกระโดด');return}
+    if(flight||air||modal())return;
+    air=physics.beginJump(pos);
+    if(!air){announce('พื้นที่เหนือศีรษะไม่พอสำหรับกระโดด');return}
     el('jump').setAttribute('data-air','');
     view.focus({preventScroll:true});invalidate();
   }
@@ -4918,7 +5028,7 @@ async function start(){
     view.focus({preventScroll:true});invalidate();
   }
   function toggleFlight(){
-    stop();clearJump();el('toast').hidden=true;
+    stop();cancelAir();el('toast').hidden=true;
     if(flight){
       ({yaw,pitch}=savedLook);flight=null;framed=false;
     }else{
@@ -4931,7 +5041,7 @@ async function start(){
     if(z===null)return false;
     stop();
     pos={x:point.x,y:point.y,z};eyeZ=z;fi=point.fi;
-    jump=null;clearJump();
+    clearAir();
     if(flight){flight=null;framed=false;syncMode()}
     if(!keepFacing){yaw=point.yaw*rad;pitch=point.pitch*rad}
     else pitch=0;
@@ -4942,8 +5052,7 @@ async function start(){
     if(!flight)return;
     const p=scene.targetFloor();
     if(p){
-      let nearest=1;
-      for(let i=2;i<levels.length;i++)if(Math.abs(levels[i]-p.z)<Math.abs(levels[nearest]-p.z))nearest=i;
+      const nearest=nearestLevel(p.z);
       if(teleport({x:p.x,y:p.y,z:p.z,fi:nearest},true,.055)){
         announce('ลงเดินแล้ว  /  '+floorNames[fi]);return;
       }
@@ -4982,21 +5091,27 @@ async function start(){
     velX+=((sy*s+sx*c)*scale-velX)*smooth;
     velY+=((sy*c-sx*s)*scale-velY)*smooth;
     let travelDist=0;
-    if(jump){
-      const next=physics.advanceJump(jump,velX*dt,velY*dt,dt);
-      pos=next.pos;eyeZ=pos.z;sway=0;dirty=true;
-      if(next.landed){
-        clearJump();
-        for(let i=1;i<levels.length;i++)if(Math.abs(levels[i]-pos.z)<.28)fi=i;
+    if(air||Math.hypot(velX,velY)>.002){
+      const next=physics.advanceMotion(air||{pos,landed:true,vz:0},velX*dt,velY*dt,dt);
+      travelDist=Math.hypot(next.pos.x-pos.x,next.pos.y-pos.y);
+      pos=next.pos;
+      if(!next.landed){
+        if(!air)el('jump').setAttribute('data-air','');
+        air=next;eyeZ=pos.z;sway=0;dirty=true;
+        if(pos.z<air.safe.z-.28)fi=nearestLevel(pos.z);
+        return;
       }
-      return;
-    }
-    if(Math.hypot(velX,velY)>.002){
-      const next=physics.move(pos,velX*dt,velY*dt);
-      travelDist=Math.hypot(next.x-pos.x,next.y-pos.y);
+      if(next.safe){
+        clearAir();fi=nearestLevel(pos.z);dirty=true;
+        if(next.recovered){
+          stop();announce('ออกนอกขอบเขตโมเดล กลับจุดยืนล่าสุดแล้ว');
+        }
+        return;
+      }
       if(travelDist>0){
-        dirty=true;pos=next;
-        for(let i=1;i<levels.length;i++)if(Math.abs(levels[i]-pos.z)<.28)fi=i;
+        dirty=true;
+        const nearest=nearestLevel(pos.z);
+        if(Math.abs(levels[nearest]-pos.z)<.28||pos.z===0)fi=nearest;
       }
     }
     const delta=pos.z-eyeZ;
@@ -5137,7 +5252,7 @@ async function start(){
       if(!teleport(p))announce('จุดนี้ยืนไม่ได้ ลองเลือกจุดอื่น');
       return;
     }
-    stop();clearJump();modal()?.close();
+    stop();cancelAir();modal()?.close();
     if(!flight)savedLook={yaw,pitch};
     yaw=p.yaw*rad;pitch=p.pitch*rad;
     if(p===views[0]){
@@ -5198,7 +5313,7 @@ async function start(){
     fs.querySelector('use').setAttribute('href',on?'#shrink':'#expand');
     fs.title=on?'ออกจากเต็มจอ (F)':'เต็มจอ (F)';fs.setAttribute('aria-label',fs.title);
   });
-  const presenter=createPresentation({MODEL,CFG,surfaces,scene,view,invalidate,stop:()=>{stop();clearJump()},syncMode});
+  const presenter=createPresentation({MODEL,CFG,surfaces,scene,view,invalidate,stop:()=>{stop();cancelAir()},syncMode});
   const shortcuts={KeyM:'map',KeyR:'home',KeyH:'help',KeyF:'full',KeyL:'time',KeyG:'god',KeyT:'topView',KeyP:'present',KeyV:'scenic'};
   addEventListener('keydown',e=>{
     if(modal()||e.metaKey||e.ctrlKey||e.altKey)return;
